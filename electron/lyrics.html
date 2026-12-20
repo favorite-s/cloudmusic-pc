@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>桌面歌词</title>
+    <style>
+      @property --p {
+        syntax: '<percentage>';
+        inherits: false;
+        initial-value: 0%;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+        user-select: none;
+        -webkit-app-region: no-drag;
+      }
+      /* 默认/鼠标移走：只有扫光歌词文字，背景完全透明；点击歌词才展开背景面板与控件。 */
+      .stage {
+        position: absolute;
+        inset: 8px;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 2px;
+        padding: 8px 16px 10px;
+        border-radius: 26px;
+        background: transparent;
+        border: 1px solid transparent;
+        color: #fff;
+        -webkit-app-region: no-drag;
+        transition: background 0.16s ease, border-color 0.16s ease;
+      }
+      .stage.panel-open {
+        background: rgba(18, 18, 24, 0.78);
+        border-color: rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(20px) saturate(1.25);
+        -webkit-backdrop-filter: blur(20px) saturate(1.25);
+      }
+
+      /* 展开面板后才出现。横排：左=字体箭头+横竖切换，中=色卡，右=上一首/暂停/下一首+关闭；
+         竖排：全部回到左侧控制列（播放组在上，色卡/字体/切换/关闭在下）。 */
+      .control-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.14s ease;
+      }
+      .stage.panel-open .control-layer {
+        opacity: 1;
+        visibility: visible;
+      }
+      .controls {
+        position: absolute;
+        top: 9px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(560px, calc(100% - 24px));
+        height: 36px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        column-gap: 24px;
+        white-space: nowrap;
+        -webkit-app-region: no-drag;
+      }
+      .stage.panel-open .controls { pointer-events: auto; }
+      .left-controls,
+      .right-controls {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .left-controls { justify-self: end; }
+      .controls > .swatches { justify-self: center; }
+      .right-controls { justify-self: start; }
+      .transport {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        -webkit-app-region: no-drag;
+      }
+      .transport .tool { width: 36px; height: 36px; }
+      .transport .tool svg { width: 16px; height: 16px; }
+      .font-controls {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .font-btn {
+        width: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+        font-family: inherit;
+        line-height: 1;
+      }
+      .font-a { font-size: 11.5px; font-weight: 700; }
+      .font-arrow { font-size: 9px; margin-left: -1px; }
+      .tool:disabled { opacity: 0.32; cursor: default; }
+      .swatches {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 7px;
+      }
+      .swatch {
+        width: 17px;
+        height: 17px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        cursor: pointer;
+        box-shadow:
+          inset 0 0 0 1px rgba(0, 0, 0, 0.2),
+          0 0 0 1px rgba(255, 255, 255, 0.22);
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        transition: transform 0.12s ease, outline-color 0.12s ease;
+      }
+      .swatch:hover { transform: scale(1.14); }
+      .swatch.active { outline-color: #fff; }
+      .divider {
+        width: 1px;
+        height: 14px;
+        margin: 0 1px;
+        background: rgba(255, 255, 255, 0.16);
+        flex-shrink: 0;
+      }
+      .orient-btn {
+        height: 24px;
+        padding: 0 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.78);
+        font-family: inherit;
+        font-size: 11px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        -webkit-app-region: no-drag;
+      }
+      .orient-btn:hover { background: rgba(255, 255, 255, 0.17); color: #fff; }
+      .orient-icon { font-size: 12px; line-height: 1; }
+      .tool {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: rgba(255, 255, 255, 0.62);
+        background: rgba(255, 255, 255, 0.09);
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+        padding: 0;
+        flex-shrink: 0;
+      }
+      .tool:hover { color: #fff; background: rgba(255, 255, 255, 0.18); }
+      .tool.font-btn {
+        width: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+      }
+
+      .lines {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        overflow: hidden;
+      }
+      /* 横排：左右等宽留白让歌词水平居中且不撞控制组；顶部 40px 让出控制行，
+         歌词块在“控制行下方到底部”的可视区域里居中（不再相对整块面板偏上）。 */
+      .stage:not(.vertical) .lines { padding: 40px 150px 0; }
+      .line {
+        width: auto;
+        max-width: 100%;
+        padding: 2px 10px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        text-align: center;
+        line-height: 1.25;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        /* 白色壁纸下白字/未扫光部分会隐身：用深色细描边保证任何背景都看得见。
+           不用 text-shadow（会盖住 background-clip:text 的彩色渐变）也不用
+           drop-shadow filter（全层滤镜会让扫光卡顿）。 */
+        -webkit-text-stroke: 0.9px rgba(0, 0, 0, 0.72);
+        paint-order: stroke fill;
+      }
+      .current {
+        font-size: 27px;
+        color: #9b9ba1;
+        --lyric-color: #1db954;
+        --p: 0%;
+      }
+      .current.active {
+        background-image: linear-gradient(90deg, var(--lyric-color) 0%, var(--lyric-color) var(--p), rgba(255, 255, 255, 0.38) var(--p), rgba(255, 255, 255, 0.38) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+      }
+      .next {
+        font-size: 15px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.5);
+      }
+      .single .next { display: none; }
+
+      /* 竖排：面板展开时左侧显示 上一首/暂停/下一首 + 色卡竖列 + 横排按钮 + 关闭；
+         歌词居中且不因展开而位移；默认仍只有竖排扫光文字。比例约 300×720（1:2.4）。 */
+      .stage.vertical {
+        padding: 14px 8px 14px 50px;
+        gap: 0;
+      }
+      .stage.vertical .control-layer {
+        inset: auto;
+        top: 50%;
+        left: 6px;
+        transform: translateY(-50%);
+        width: 38px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      .stage.vertical .controls {
+        position: static;
+        left: auto;
+        right: auto;
+        top: auto;
+        transform: none;
+        width: 38px;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      .stage.vertical .left-controls,
+      .stage.vertical .right-controls { display: contents; }
+      .stage.vertical .transport {
+        flex-direction: column;
+        gap: 5px;
+        order: 1;
+      }
+      .stage.vertical .right-controls .divider { order: 2; }
+      .stage.vertical .swatches { flex-direction: column; gap: 6px; order: 3; }
+      .stage.vertical .left-controls .divider { order: 4; }
+      .stage.vertical .font-controls {
+        flex-direction: column;
+        gap: 4px;
+        order: 5;
+      }
+      .stage.vertical .divider {
+        width: 14px;
+        height: 1px;
+        margin: 1px 0;
+      }
+      .stage.vertical .orient-btn {
+        width: 36px;
+        height: 32px;
+        padding: 0;
+        gap: 1px;
+        flex-direction: column;
+        font-size: 10px;
+        order: 6;
+      }
+      .stage.vertical .close { order: 7; }
+      .stage.vertical .tool { width: 26px; height: 26px; }
+      .stage.vertical .transport .tool { width: 34px; height: 34px; }
+      .stage.vertical .lines {
+        flex-direction: row-reverse;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .stage.vertical .line {
+        width: auto;
+        max-width: 52%;
+        max-height: 100%;
+        padding: 4px 2px;
+        writing-mode: vertical-rl;
+        text-orientation: mixed;
+      }
+      .stage.vertical .current.active {
+        background-image: linear-gradient(180deg, var(--lyric-color) 0%, var(--lyric-color) var(--p), rgba(255, 255, 255, 0.38) var(--p), rgba(255, 255, 255, 0.38) 100%);
+      }
+
+      .empty { color: rgba(255, 255, 255, 0.55); font-size: 16px; font-weight: 500; }
+      .resize-handle {
+        position: fixed;
+        z-index: 20;
+        pointer-events: auto;
+        -webkit-app-region: no-drag;
+        touch-action: none;
+      }
+      .resize-n { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+      .resize-s { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+      .resize-e { top: 10px; right: 0; bottom: 10px; width: 6px; cursor: ew-resize; }
+      .resize-w { top: 10px; left: 0; bottom: 10px; width: 6px; cursor: ew-resize; }
+      .resize-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+      .resize-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+      .resize-se { right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+      .resize-sw { left: 0; bottom: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <div class="control-layer" id="controlLayer">
+        <div class="controls" id="controls">
+          <div class="left-controls" id="leftControls">
+            <div class="font-controls" role="group" aria-label="歌词字体大小">
+              <button class="tool font-btn" id="fontDown" type="button" title="缩小歌词字体" aria-label="缩小歌词字体">
+                <span class="font-a">A</span><span class="font-arrow" aria-hidden="true">↓</span>
+              </button>
+              <button class="tool font-btn" id="fontUp" type="button" title="放大歌词字体" aria-label="放大歌词字体">
+                <span class="font-a">A</span><span class="font-arrow" aria-hidden="true">↑</span>
+              </button>
+            </div>
+            <span class="divider" aria-hidden="true"></span>
+            <button
+              class="orient-btn"
+              id="orient"
+              type="button"
+              title="一键切换为竖排"
+              aria-label="一键切换为竖排"
+            >
+              <span class="orient-icon" id="orientIcon" aria-hidden="true">↕</span>
+              <span id="orientLabel">竖排</span>
+            </button>
+          </div>
+          <div class="swatches" id="swatches" role="group" aria-label="歌词色卡"></div>
+          <div class="right-controls" id="rightControls">
+            <div class="transport" role="group" aria-label="播放控制">
+              <button class="tool" id="prevTrack" type="button" title="上一首" aria-label="上一首">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M3.5 3.5h1.8v9H3.5zM13 3.3v9.4L6 8z"/>
+                </svg>
+              </button>
+              <button class="tool" id="playPause" type="button" title="暂停" aria-label="暂停"></button>
+              <button class="tool" id="nextTrack" type="button" title="下一首" aria-label="下一首">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M10.7 3.5h1.8v9h-1.8zM3 3.3v9.4L10 8z"/>
+                </svg>
+              </button>
+            </div>
+            <span class="divider" aria-hidden="true"></span>
+            <button class="tool close" id="close" type="button" title="关闭桌面歌词" aria-label="关闭桌面歌词">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="lines">
+        <div class="line current active" id="current">云音乐</div>
+        <div class="line next" id="next"></div>
+      </div>
+    </div>
+    <script>
+      const PLAY_SVG = '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.2v9.6L13 8z"/></svg>';
+      const PAUSE_SVG = '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.5h2.4v9H4.5zM9.1 3.5h2.4v9H9.1z"/></svg>';
+
+      const stage = document.getElementById('stage');
+      const currentEl = document.getElementById('current');
+      const nextEl = document.getElementById('next');
+      const swatchesEl = document.getElementById('swatches');
+      const orientBtn = document.getElementById('orient');
+      const orientLabel = document.getElementById('orientLabel');
+      const orientIcon = document.getElementById('orientIcon');
+      const prevBtn = document.getElementById('prevTrack');
+      const playBtn = document.getElementById('playPause');
+      const nextBtn = document.getElementById('nextTrack');
+      const fontDownBtn = document.getElementById('fontDown');
+      const fontUpBtn = document.getElementById('fontUp');
+      const api = window.desktopLyrics;
+
+      // 首次收到主进程色卡前的兜底（与 shared/lyricColors.js 保持一致）。
+      const FALLBACK_PALETTE = [
+        { value: '#1DB954', name: '绿色' },
+        { value: '#FF375F', name: '粉红' },
+        { value: '#0A84FF', name: '蓝色' },
+        { value: '#FFD60A', name: '黄色' },
+        { value: '#BF5AF2', name: '紫色' },
+        { value: '#FFFFFF', name: '白色' },
+      ];
+      const state = {
+        vertical: false,
+        color: '#1DB954',
+        palette: FALLBACK_PALETTE,
+        paletteKey: '',
+        twoLines: true,
+        playing: false,
+        advancing: false,
+        spanMs: 0,
+        anchorProgress: 0,
+        anchorTime: 0,
+        liveProgress: 0,
+        panelOpen: false,
+        fontScale: 1,
+        resizing: false,
+      };
+      let swatchButtons = [];
+      let drag = null;
+      let hideTimer = null;
+      let mouseThrough = true;
+      let lastPointer = { x: -1, y: -1 };
+      let lastFitKey = '';
+      let lastCurrentText = null;
+      let lastNextText = null;
+      let lastSingle = null;
+      let lastProgress = '';
+      let sweepRaf = 0;
+      const HIDE_DELAY_MS = 1200;
+      const FONT_SCALE_MIN = 0.7;
+      const FONT_SCALE_MAX = 1.6;
+
+      function renderSwatches() {
+        swatchesEl.replaceChildren();
+        swatchButtons = state.palette.map((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch';
+          btn.title = item.name;
+          btn.dataset.color = item.value;
+          btn.setAttribute('aria-label', '歌词颜色：' + item.name);
+          btn.style.background = item.value;
+          btn.addEventListener('click', () => {
+            void setOptions({ color: item.value });
+          });
+          swatchesEl.appendChild(btn);
+          return btn;
+        });
+      }
+
+      function updatePlayUI() {
+        playBtn.innerHTML = state.playing ? PAUSE_SVG : PLAY_SVG;
+        const label = state.playing ? '暂停' : '播放';
+        playBtn.title = label;
+        playBtn.setAttribute('aria-label', label);
+      }
+
+      function isPointOverLyrics(x, y) {
+        if (x < 0 || y < 0) return false;
+        for (const el of [currentEl, nextEl]) {
+          if (!el) continue;
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // 收起时大透明窗口默认点击穿透（鼠标可点到后面的其它应用）；
+      // 只有指针真正在歌词文字上时才解除穿透，让用户能点歌词展开面板。
+      function setMouseThrough(through) {
+        const next = Boolean(through);
+        if (mouseThrough === next) return;
+        mouseThrough = next;
+        if (api && api.setMouseThrough) void api.setMouseThrough(next).catch(() => {});
+      }
+
+      function setPanelOpen(open) {
+        state.panelOpen = Boolean(open);
+        stage.classList.toggle('panel-open', state.panelOpen);
+        clearHideTimer();
+        if (state.panelOpen) setMouseThrough(false);
+        else setMouseThrough(!isPointOverLyrics(lastPointer.x, lastPointer.y));
+      }
+
+      function updateOptionUI() {
+        stage.classList.toggle('vertical', state.vertical);
+        currentEl.style.setProperty('--lyric-color', state.color || '#1db954');
+        for (const btn of swatchButtons) {
+          const active = String(btn.dataset.color || '').toUpperCase() === String(state.color || '').toUpperCase();
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        }
+        const nextLabel = state.vertical ? '横排' : '竖排';
+        orientLabel.textContent = nextLabel;
+        orientIcon.textContent = state.vertical ? '↔' : '↕';
+        const title = state.vertical ? '一键切换为横排（当前竖排）' : '一键切换为竖排（当前横排）';
+        orientBtn.title = title;
+        orientBtn.setAttribute('aria-label', title);
+        const percent = Math.round((Number(state.fontScale) || 1) * 100);
+        fontDownBtn.disabled = state.fontScale <= FONT_SCALE_MIN + 0.001;
+        fontUpBtn.disabled = state.fontScale >= FONT_SCALE_MAX - 0.001;
+        fontDownBtn.title = `缩小歌词字体（当前 ${percent}%）`;
+        fontDownBtn.setAttribute('aria-label', `缩小歌词字体（当前 ${percent}%）`);
+        fontUpBtn.title = `放大歌词字体（当前 ${percent}%）`;
+        fontUpBtn.setAttribute('aria-label', `放大歌词字体（当前 ${percent}%）`);
+        updatePlayUI();
+      }
+
+      function applyOptions(p) {
+        if (!p || typeof p !== 'object') return;
+        let changed = false;
+        if (Array.isArray(p.palette) && p.palette.length) {
+          const key = JSON.stringify(p.palette);
+          if (key !== state.paletteKey) {
+            state.paletteKey = key;
+            state.palette = p.palette;
+            renderSwatches();
+            changed = true;
+          }
+        }
+        if (typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color)) {
+          state.color = p.color.toUpperCase();
+          changed = true;
+        }
+        if (typeof p.vertical === 'boolean') {
+          state.vertical = p.vertical;
+          changed = true;
+        }
+        if (typeof p.playing === 'boolean' && state.playing !== p.playing) {
+          state.playing = p.playing;
+          changed = true;
+        }
+        if (typeof p.fontScale === 'number' && Number.isFinite(p.fontScale)) {
+          const scale = Math.round(Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, p.fontScale)) * 10) / 10;
+          if (scale !== state.fontScale) {
+            state.fontScale = scale;
+            changed = true;
+          }
+        }
+        if (changed) updateOptionUI();
+      }
+
+      async function setOptions(patch) {
+        // 先本地即时生效（切换方向/点色卡不用等 IPC），主进程随后会回发权威设置并调整窗口大小。
+        applyOptions(patch);
+        fitLyrics();
+        if (!api || !api.setOptions) return;
+        try {
+          const result = await api.setOptions(patch);
+          if (result) applyOptions(result);
+          fitLyrics();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // 根据窗口尺寸自动调整歌词字号；窗口拉宽/拉高时变大，拉窄/拉矮时变小并自动缩到能放下。
+      function fitLine(el, baseSize, minSize, vertical) {
+        let size = Math.round(baseSize * 10) / 10;
+        el.style.fontSize = size + 'px';
+        let guard = 0;
+        while (size > minSize && guard < 56) {
+          const overflow = vertical
+            ? el.scrollHeight > el.clientHeight + 0.5
+            : el.scrollWidth > el.clientWidth + 0.5;
+          if (!overflow) break;
+          size = Math.max(minSize, size - 0.7);
+          el.style.fontSize = size + 'px';
+          guard += 1;
+        }
+      }
+      function fitLyrics() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const vertical = stage.classList.contains('vertical');
+        const scale = Number(state.fontScale) || 1;
+        // 默认比之前小一档（横排约 25px、竖排约 39px）；用 A↑ / A↓ 按 0.1 倍率调整。
+        const baseCurrent =
+          (vertical
+            ? Math.max(15, Math.min(40, Math.min(w * 0.14, h * 0.085)))
+            : Math.max(13, Math.min(42, Math.min(h * 0.16, w * 0.035)))) * scale;
+        const baseNext = vertical
+          ? Math.max(11, Math.min(28, baseCurrent * 0.58))
+          : Math.max(9, Math.min(30, baseCurrent * 0.56));
+        fitLine(currentEl, baseCurrent, 11, vertical);
+        if (!stage.classList.contains('single')) fitLine(nextEl, baseNext, 8, vertical);
+      }
+      window.addEventListener('resize', fitLyrics);
+
+      orientBtn.addEventListener('click', () => {
+        void setOptions({ vertical: !state.vertical });
+      });
+      function stepFont(delta) {
+        const current = Number(state.fontScale) || 1;
+        const next = Math.round(
+          Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, current + delta)) * 10,
+        ) / 10;
+        if (Math.abs(next - current) < 0.001) return;
+        void setOptions({ fontScale: next });
+      }
+      fontDownBtn.addEventListener('click', () => stepFont(-0.1));
+      fontUpBtn.addEventListener('click', () => stepFont(0.1));
+      prevBtn.addEventListener('click', () => {
+        if (api && api.control) void api.control('prev').catch(() => {});
+      });
+      nextBtn.addEventListener('click', () => {
+        if (api && api.control) void api.control('next').catch(() => {});
+      });
+      playBtn.addEventListener('click', () => {
+        state.playing = !state.playing;
+        updatePlayUI();
+        if (api && api.control) void api.control('toggle').catch(() => {});
+      });
+
+      // 鼠标移走后延迟收起（1.2s，给移动到边缘/拉伸热区留时间；移回即取消）。
+      function clearHideTimer() {
+        if (hideTimer) {
+          clearTimeout(hideTimer);
+          hideTimer = null;
+        }
+      }
+      function scheduleHide(delay = HIDE_DELAY_MS) {
+        if (drag || state.resizing) return;
+        clearHideTimer();
+        hideTimer = setTimeout(() => {
+          hideTimer = null;
+          if (!drag && !state.resizing) setPanelOpen(false);
+        }, Math.max(0, Number(delay) || HIDE_DELAY_MS));
+      }
+      document.addEventListener('mousemove', (event) => {
+        lastPointer = { x: event.clientX, y: event.clientY };
+        if (drag) return;
+        if (state.panelOpen) {
+          // 面板展开后整窗可交互；鼠标重新进入时恢复穿透关闭。
+          setMouseThrough(false);
+          clearHideTimer();
+        } else {
+          setMouseThrough(!isPointOverLyrics(event.clientX, event.clientY));
+        }
+      });
+      document.documentElement.addEventListener('mouseleave', () => {
+        lastPointer = { x: -1, y: -1 };
+        if (!drag && !state.resizing) {
+          // 移出窗口立即点击穿透（面板会再保留 1.2s 供移回/拉伸），不再挡住后面的应用。
+          setMouseThrough(true);
+          scheduleHide();
+        }
+      });
+      document.documentElement.addEventListener('mouseenter', clearHideTimer);
+      document.addEventListener('pointermove', clearHideTimer, { passive: true });
+      document.addEventListener('pointerdown', clearHideTimer, true);
+      window.addEventListener('blur', () => {
+        if (!drag && !state.resizing) {
+          lastPointer = { x: -1, y: -1 };
+          setMouseThrough(true);
+          scheduleHide(800);
+        }
+      });
+
+      // 自定义拖动：按下歌词/空白处拖动窗口；未移动则视为点击歌词 → 展开/收起背景面板。
+      stage.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.target.closest('button')) return;
+        clearHideTimer();
+        const onLyrics = Boolean(event.target.closest('.line'));
+        drag = {
+          pointerId: event.pointerId,
+          startX: event.screenX,
+          startY: event.screenY,
+          moved: false,
+          onLyrics,
+        };
+        try {
+          stage.setPointerCapture(event.pointerId);
+        } catch {
+          /* ignore */
+        }
+      });
+      stage.addEventListener('pointermove', (event) => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const dx = event.screenX - drag.startX;
+        const dy = event.screenY - drag.startY;
+        if (!drag.moved) {
+          if (Math.hypot(dx, dy) < 4) return;
+          drag.moved = true;
+          if (api && api.startMove) api.startMove(drag.startX, drag.startY);
+        }
+        if (api && api.moveWindow) api.moveWindow(event.screenX, event.screenY);
+      });
+      const endDrag = (event) => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const wasMoved = drag.moved;
+        const onLyrics = drag.onLyrics;
+        drag = null;
+        if (wasMoved) {
+          if (api && api.endMove) api.endMove();
+          if (!state.panelOpen) {
+            setMouseThrough(!isPointOverLyrics(lastPointer.x, lastPointer.y));
+          }
+        } else if (onLyrics && event.type === 'pointerup') {
+          setPanelOpen(!state.panelOpen);
+        }
+        try {
+          stage.releasePointerCapture(event.pointerId);
+        } catch {
+          /* ignore */
+        }
+      };
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+
+      // 8 个方向的拉伸热区，交给主进程调整窗口大小。
+      for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+        const handle = document.createElement('div');
+        handle.className = 'resize-handle resize-' + dir;
+        handle.dataset.dir = dir;
+        handle.addEventListener('pointerdown', (event) => {
+          if (event.button !== 0 || !api || !api.startResize) return;
+          event.preventDefault();
+          event.stopPropagation();
+          clearHideTimer();
+          state.resizing = true;
+          try {
+            handle.setPointerCapture(event.pointerId);
+          } catch {
+            /* ignore */
+          }
+          api.startResize(dir, event.screenX, event.screenY);
+          let finished = false;
+          const onMove = (moveEvent) => {
+            if (finished) return;
+            api.resizeMove(moveEvent.screenX, moveEvent.screenY);
+          };
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            state.resizing = false;
+            api.endResize();
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', finish);
+            window.removeEventListener('pointercancel', finish);
+            handle.removeEventListener('lostpointercapture', finish);
+            try {
+              handle.releasePointerCapture(event.pointerId);
+            } catch {
+              /* ignore */
+            }
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', finish);
+          window.addEventListener('pointercancel', finish);
+          handle.addEventListener('lostpointercapture', finish);
+        });
+        document.body.appendChild(handle);
+      }
+
+      document.getElementById('close').addEventListener('click', () => {
+        if (api && api.close) api.close();
+      });
+
+      // 本地逐帧扫光时钟：主进程约 100ms 才送来一次真实 progress；以前靠 0.12s CSS transition
+      // 补帧，目标反复重设会让速度忽快忽慢（实测 0.023~0.033%/ms）。现在用当前句真实时长
+      // spanMs 做恒定速度推进，每个显示帧只写 --p；同句内忽略小幅回传抖动，换句/暂停/缓冲/
+      // 拖动（偏差 >80ms）才重新对齐，既保持与音频同步又保持匀速。
+      function setSweepProgress(value) {
+        const pct = (Math.max(0, Math.min(1, Number(value) || 0)) * 100).toFixed(2) + '%';
+        if (pct !== lastProgress) {
+          lastProgress = pct;
+          currentEl.style.setProperty('--p', pct);
+        }
+      }
+      function sweepTick(now) {
+        sweepRaf = 0;
+        if (!state.advancing || !(state.spanMs > 0)) return;
+        const live = Math.min(1, state.anchorProgress + (now - state.anchorTime) / state.spanMs);
+        state.liveProgress = live;
+        setSweepProgress(live);
+        sweepRaf = requestAnimationFrame(sweepTick);
+      }
+      function startSweep() {
+        if (!sweepRaf) sweepRaf = requestAnimationFrame(sweepTick);
+      }
+      function stopSweep() {
+        if (sweepRaf) {
+          cancelAnimationFrame(sweepRaf);
+          sweepRaf = 0;
+        }
+      }
+      function snapSweep(reported, now) {
+        state.anchorProgress = Math.max(0, Math.min(1, Number(reported) || 0));
+        state.anchorTime = now;
+        state.liveProgress = state.anchorProgress;
+        setSweepProgress(state.anchorProgress);
+      }
+
+      if (api) {
+        api.onUpdate((p) => {
+          if (!p) return;
+          const now = performance.now();
+          // 扫光每 100ms 左右来一次进度更新：只有文字/行数/字号/方向真的变了才重排字号，
+          // 不再每帧读 scrollWidth 强制布局，也避免每帧重写 textContent。
+          const single = !p.twoLines;
+          if (lastSingle !== single) {
+            stage.classList.toggle('single', single);
+            state.twoLines = Boolean(p.twoLines);
+            lastSingle = single;
+          }
+          const currentText = p.current || p.title || '云音乐';
+          const textChanged = currentText !== lastCurrentText;
+          if (currentText !== lastCurrentText) {
+            currentEl.textContent = currentText;
+            lastCurrentText = currentText;
+          }
+          currentEl.classList.toggle('active', Boolean(p.active && p.current));
+          const nextText = p.next || '';
+          if (nextText !== lastNextText) {
+            nextEl.textContent = nextText;
+            lastNextText = nextText;
+          }
+          applyOptions(p);
+          const fitKey = `${currentText}|${nextText}|${single ? 0 : 1}|${state.vertical ? 1 : 0}|${state.fontScale}`;
+          if (fitKey !== lastFitKey) {
+            lastFitKey = fitKey;
+            fitLyrics();
+          }
+
+          // 本地扫光时钟对齐：正常同句只让 rAF 匀速走；换句/暂停/缓冲恢复/跨度变化/
+          // 进度跳变超过 80ms（拖动）才用主进程的真实 progress 重新定锚。
+          const reported = Math.max(0, Math.min(1, Number(p.progress) || 0));
+          const span = Math.max(0, Number(p.spanMs) || 0);
+          const advancing =
+            Boolean(p.advancing != null ? p.advancing : p.playing) &&
+            Boolean(p.active && p.current) &&
+            span > 0 &&
+            reported < 1;
+          const wasAdvancing = state.advancing;
+          const previousSpan = state.spanMs;
+          state.spanMs = span;
+          state.advancing = advancing;
+          const diffMs = Math.abs(state.liveProgress - reported) * (span || previousSpan || 1);
+          const needSnap =
+            textChanged ||
+            !advancing ||
+            !wasAdvancing ||
+            span !== previousSpan ||
+            diffMs > 80;
+          if (needSnap) snapSweep(reported, now);
+          if (advancing) startSweep();
+          else stopSweep();
+        });
+        if (api.onOptions) api.onOptions((p) => {
+          applyOptions(p);
+          lastFitKey = '';
+          fitLyrics();
+        });
+      }
+      renderSwatches();
+      updateOptionUI();
+      setPanelOpen(false);
+      fitLyrics();
+      requestAnimationFrame(fitLyrics);
+    </script>
+  </body>
+</html>

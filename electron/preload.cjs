@@ -1,0 +1,135 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const EVENT_CHANNELS = new Set([
+  'scan:batch',
+  'scan:progress',
+  'scan:done',
+  'scan:error',
+  'covers:changed',
+  'downloads:changed',
+  'files:changed',
+  'auth:changed',
+  'library:songUpdated',
+  'library:restored',
+  'library:syncChanged',
+  'window:maximized',
+  'desktopLyrics:visible',
+  'desktopLyrics:options',
+  'tray:command',
+  'favorites:changed',
+  'favorites:sync',
+  'account:changed',
+  'lyrics:cleared',
+]);
+
+const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+
+function on(channel, callback) {
+  if (!EVENT_CHANNELS.has(channel)) {
+    throw new Error(`Unsupported event channel: ${channel}`);
+  }
+  const listener = (_event, payload) => {
+    try {
+      callback(payload);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
+contextBridge.exposeInMainWorld('cloudmusic', {
+  on,
+  app: {
+    info: () => invoke('app:info'),
+    openDataDir: () => invoke('app:openDataDir'),
+    openDownloadDir: () => invoke('app:openDownloadDir'),
+  },
+  auth: {
+    status: () => invoke('auth:status'),
+    login: () => invoke('auth:login'),
+    importCookies: (text) => invoke('auth:importCookies', text),
+    logout: () => invoke('auth:logout'),
+  },
+  settings: {
+    get: () => invoke('settings:get'),
+    set: (patch) => invoke('settings:set', patch),
+  },
+  library: {
+    get: () => invoke('library:get'),
+    scan: () => invoke('library:scan'),
+    cancelScan: () => invoke('library:cancelScan'),
+    delete: (songId) => invoke('library:delete', songId),
+    listDeleted: () => invoke('library:listDeleted'),
+    restoreDeleted: (record) => invoke('library:restoreDeleted', record),
+  },
+  favorites: {
+    get: () => invoke('favorites:get'),
+    toggle: (song) => invoke('favorites:toggle', song),
+    sync: () => invoke('favorites:sync'),
+    syncState: () => invoke('favorites:syncState'),
+  },
+  recent: {
+    list: () => invoke('recent:list'),
+    add: (songId) => invoke('recent:add', songId),
+  },
+  playback: {
+    get: () => invoke('playback:get'),
+    save: (state) => invoke('playback:save', state),
+    saveSync: (state) => ipcRenderer.sendSync('playback:save-sync', state),
+  },
+  files: {
+    state: () => invoke('files:state'),
+    deleteLocal: (songId) => invoke('files:deleteLocal', songId),
+  },
+  covers: {
+    prefetch: (ids) => invoke('covers:prefetch', ids),
+  },
+  downloads: {
+    list: () => invoke('downloads:list'),
+    start: (songId) => invoke('downloads:start', songId),
+    pause: (songId) => invoke('downloads:pause', songId),
+    resume: (songId) => invoke('downloads:resume', songId),
+    cancel: (songId) => invoke('downloads:cancel', songId),
+    openFolder: () => invoke('downloads:openFolder'),
+  },
+  lyrics: {
+    get: (songId, durationMs, force) => invoke('lyrics:get', songId, durationMs, Boolean(force)),
+    getCached: (songId) => invoke('lyrics:getCached', songId),
+    getCachedSync: (songId) => ipcRenderer.sendSync('lyrics:get-cached-sync', songId),
+    search: (title, artist, durationMs) => invoke('lyrics:search', title, artist, durationMs),
+    choose: (songId, lrc, source) => invoke('lyrics:choose', songId, lrc, source),
+    clearChosen: (songId) => invoke('lyrics:clearChosen', songId),
+  },
+  cache: {
+    info: () => invoke('cache:info'),
+    clear: (kind) => invoke('cache:clear', kind),
+    auto: (songId) => invoke('cache:auto', songId),
+  },
+  storage: {
+    chooseDownloadDir: () => invoke('storage:chooseDownloadDir'),
+    resetDownloadDir: () => invoke('storage:resetDownloadDir'),
+    chooseCacheDir: () => invoke('storage:chooseCacheDir'),
+    resetCacheDir: () => invoke('storage:resetCacheDir'),
+  },
+  player: {
+    nowPlaying: (state) => invoke('player:nowPlaying', state),
+    prefetch: (songId) => invoke('player:prefetch', songId),
+  },
+  desktopLyrics: {
+    setVisible: (visible) => invoke('desktopLyrics:setVisible', visible),
+    update: (payload) => invoke('desktopLyrics:update', payload),
+  },
+  windowControls: {
+    minimize: () => invoke('window:minimize'),
+    toggleMaximize: () => invoke('window:toggleMaximize'),
+    close: () => invoke('window:close'),
+    isMaximized: () => invoke('window:isMaximized'),
+    startResize: (direction, screenX, screenY) =>
+      ipcRenderer.send('window:resize-start', direction, screenX, screenY),
+    resizeMove: (screenX, screenY) => ipcRenderer.send('window:resize-move', screenX, screenY),
+    endResize: () => ipcRenderer.send('window:resize-end'),
+  },
+  log: (message) => invoke('log:add', message),
+});

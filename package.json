@@ -1,0 +1,92 @@
+{
+  "name": "cloudmusic-pc",
+  "productName": "云音乐",
+  "version": "1.0.0",
+  "description": "云盘音乐 · Windows 电脑版：天翼云盘曲库扫描、在线播放、歌词与桌面歌词、缓存与下载。",
+  "main": "electron/main.js",
+  "type": "module",
+  "author": "yds",
+  "license": "MIT",
+  "private": false,
+  "homepage": "https://github.com/favorite-s/cloudmusic-pc#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/favorite-s/cloudmusic-pc.git"
+  },
+  "bugs": {
+    "url": "https://github.com/favorite-s/cloudmusic-pc/issues"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit",
+    "test:unit": "node --test tests/unit.test.mjs tests/favorites-sync.test.mjs tests/grouping.test.mjs tests/cache-limit.test.mjs tests/account-cache.test.mjs tests/review-fixes.test.mjs tests/support-entry.test.mjs tests/desktop-lyrics-options.test.mjs tests/startup-no-autoplay.test.mjs",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "43.3.0",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^1.94.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  },
+  "build": {
+    "appId": "com.cloudmusic.pc",
+    "productName": "云音乐",
+    "asar": true,
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "shared/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "CloudMusicPC",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "include": "build/installer.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "云音乐",
+      "artifactName": "CloudMusic-${version}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "CloudMusic-${version}-Portable.${ext}"
+    }
+  }
+}
