@@ -2,6 +2,8 @@
 
 适用于 Windows 10 / 11 x64，当前版本 **v1.0.0**。
 
+原创作者：**栖叶** · Copyright (c) 2026 栖叶 · MIT License
+
 ## 1. 安装
 
 1. 从 [Releases](../../releases/latest) 下载 `CloudMusic-1.0.0-Setup.exe`（安装版）或 `CloudMusic-1.0.0-Portable.exe`（便携版）。
@@ -208,3 +210,7 @@ v1.0.0 已加 0.9px 深色细描边；如果仍觉得淡，可以把歌词色卡
 ---
 
 遇到问题可以到 [Issues](https://github.com/favorite-s/cloudmusic-pc/issues) 反馈，并尽量附上版本号、问题现象与相关日志（日志可能包含本地路径和歌曲名称，请自行打码）。
+
+---
+
+云盘音乐 · 电脑版 · 原创作者：栖叶 · 请保留作者署名，转载请注明原作者。

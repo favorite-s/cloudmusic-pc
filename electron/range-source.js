@@ -1,3 +1,10 @@
+/*!
+ * 云盘音乐 · 电脑版
+ * 原创作者：栖叶
+ * Copyright (c) 2026 栖叶 · MIT License
+ *
+ * 本文件是「云盘音乐」原创项目的一部分。请保留此作者署名；转载或引用请注明原作者。
+ */
 import { DESKTOP_UA, isCloud189Host } from './cloud.js';
 
 /** Range 请求带 Cookie 的白名单：只有 cloud.189.cn 及子域；第三方 CDN 直链一律不带。 */

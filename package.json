@@ -5,7 +5,7 @@
   "description": "云盘音乐 · Windows 电脑版：天翼云盘曲库扫描、在线播放、歌词与桌面歌词、缓存与下载。",
   "main": "electron/main.js",
   "type": "module",
-  "author": "yds",
+  "author": "栖叶",
   "license": "MIT",
   "private": false,
   "homepage": "https://github.com/favorite-s/cloudmusic-pc#readme",
@@ -25,7 +25,7 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
-    "test:unit": "node --test tests/unit.test.mjs tests/favorites-sync.test.mjs tests/grouping.test.mjs tests/cache-limit.test.mjs tests/account-cache.test.mjs tests/review-fixes.test.mjs tests/support-entry.test.mjs tests/desktop-lyrics-options.test.mjs tests/startup-no-autoplay.test.mjs",
+    "test:unit": "node --test tests/unit.test.mjs tests/favorites-sync.test.mjs tests/grouping.test.mjs tests/cache-limit.test.mjs tests/account-cache.test.mjs tests/review-fixes.test.mjs tests/support-entry.test.mjs tests/desktop-lyrics-options.test.mjs tests/startup-no-autoplay.test.mjs tests/author-mark.test.mjs",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --win"
   },
@@ -46,6 +46,7 @@
   "build": {
     "appId": "com.cloudmusic.pc",
     "productName": "云音乐",
+    "copyright": "Copyright © 2026 栖叶",
     "asar": true,
     "electronDist": "node_modules/electron/dist",
     "directories": {

@@ -9,6 +9,8 @@
 
 云盘音乐是一个个人出于兴趣开发的免费工具：登录自己的天翼云盘账号，扫描云盘里的音频文件，整理成曲库，直接在线播放；也有逐行歌词、桌面歌词、收藏云同步、自动缓存与下载。不需要把音乐先下载到本地，也不需要买 NAS 或音乐 VIP。
 
+**作者：[栖叶](https://github.com/favorite-s)** · 原创作品 · 代码以 MIT License 开源。转载、引用或二次分发请注明原作者并保留署名（见 [NOTICE](NOTICE)）。
+
 这是 **Windows 电脑版** 的源码仓库与发布页。手机端是独立的 App、独立的仓库和安装包，见下方 [相关版本](#相关版本)。
 
 ## 截图
@@ -175,7 +177,7 @@ npm run dist       # 生成 Windows 安装包 / 便携版到 release/
   $env:ELECTRON_BUILDER_BINARIES_MIRROR='https://npmmirror.com/mirrors/electron-builder-binaries/'
   ```
 
-- 仓库附带了 9 个核心单元测试文件（共 71 项断言 / 测试用例），覆盖整理 / 同名合并 / 收藏同步基础逻辑 / 缓存上限 / 账号缓存隔离 / 代码审查回归 / 打赏入口 / 桌面歌词选项 / 启动不自动播放等。依赖本机真实曲库和登录态的 E2E / 界面探针未随仓库发布。
+- 仓库附带了 10 个核心单元测试文件（共 73 项断言 / 测试用例），覆盖整理 / 同名合并 / 收藏同步基础逻辑 / 缓存上限 / 账号缓存隔离 / 代码审查回归 / 打赏入口 / 桌面歌词选项 / 启动不自动播放 / 原创作者署名等。依赖本机真实曲库和登录态的 E2E / 界面探针未随仓库发布。
 - 产物默认在 `release/`：`CloudMusic-1.0.0-Setup.exe`、`CloudMusic-1.0.0-Portable.exe` 与 `win-unpacked/`。
 
 ## 项目结构
@@ -227,6 +229,6 @@ cloudmusic-pc/
 
 ## 许可
 
-代码以 [MIT License](LICENSE) 开源。可自由使用、修改和分发；请保留版权与许可声明，并遵守上述免责声明与当地法律法规。
+代码以 [MIT License](LICENSE) 开源，作者为 **栖叶**。可自由使用、修改和分发；请保留版权、许可与作者署名声明（见 [NOTICE](NOTICE)），不要删除或冒用原创作者身份，并遵守上述免责声明与当地法律法规。
 
 如果这个项目对你有帮助，欢迎点一个 Star ⭐；问题或建议可以在 [Issues](https://github.com/favorite-s/cloudmusic-pc/issues) 里反馈。

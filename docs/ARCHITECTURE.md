@@ -2,6 +2,8 @@
 
 > 面向想读源码或二次开发的人。先看 [README](../README.md) 和 [使用说明](USAGE.md) 了解产品行为。
 
+原创作者：**栖叶** · Copyright (c) 2026 栖叶 · MIT License
+
 ## 总览
 
 云盘音乐电脑版是标准 Electron 桌面应用：
@@ -147,7 +149,7 @@ D:\CloudMusicData\data\
 
 ## 测试
 
-- 核心逻辑用 `node:test` 跑纯 Node 单元测试：`npm run test:unit`（9 个文件，71 项）。
+- 核心逻辑用 `node:test` 跑纯 Node 单元测试：`npm run test:unit`（10 个文件，73 项）；其中 `author-mark.test.mjs` 校验作者署名与“无提示词/无运行时依赖”约束。
 - 发布前在隔离数据目录上跑过 Electron UI 探针（桌面歌词布局 / 点击穿透 / 扫光性能与匀速性 / 浅色歌词 / 启动不自动播放），这些探针依赖本机测试曲库与登录 Cookie，未随仓库发布。
 - 类型检查：`npm run typecheck`；渲染资源构建：`npm run build`；打包：`npm run dist`。
 
@@ -157,3 +159,7 @@ D:\CloudMusicData\data\
 2. `npm ci && npm run typecheck && npm run test:unit && npm run dist`。
 3. 在 GitHub Releases 新建 tag `vX.Y.Z`，标题写“云盘音乐 · Windows 电脑版 vX.Y.Z”，上传 Setup / Portable 与 `SHA256SUMS.txt`。
 4. Android 版发布在自己的仓库 `favorite-s/cloudmusic-android`，与 PC 版本相互独立；不要在同一个 Release 里混放 APK 与 EXE。
+
+---
+
+云盘音乐 · 电脑版 · 原创作者：栖叶 · 请保留作者署名，转载请注明原作者。
